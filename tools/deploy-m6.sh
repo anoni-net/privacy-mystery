@@ -1,9 +1,9 @@
 #!/bin/sh
-# m6 上建置並發布 anoni.net/mystery，由 ubuntu 的 crontab 每 5 分鐘執行一次：
+# m6 上建置並發布 anoni.net/mystery，由 systemd 的 anoni-mystery-deploy.timer
+# 每 5 分鐘以 sitebuild 帳號執行一次（tools/systemd/，那裡寫著這個帳號碰得到什麼）。
 #
-#   */5 * * * * /home/ubuntu/mystery-deploy.sh
-#
-# 本檔是那支腳本的原始檔，改了之後要複製到 m6 的 /home/ubuntu/mystery-deploy.sh。
+# 本檔是那支腳本的原始檔，改了之後要複製到 m6 的 /opt/sitebuild/mystery-deploy.sh。那份屬於 root，
+# 不直接執行 repo 裡的這一份，建置時執行的程式碼才改不了它。
 # 做法跟 anoni-net/www 的 tools/deploy-m6.sh 相同。
 #
 # 目錄結構：
@@ -18,11 +18,12 @@
 # （toomore/anoni-net-ws#422），連到 anoni.net 的網址改成根目錄的相對路徑，只有互動版：
 # 志工 pin 過的內容收不回來，結局的明文不放上去。
 #
-# PDF 版用 docker 裡的 Chromium 產生（tools/pdf/Dockerfile，主機上不裝瀏覽器）。映像的標籤
-# 是 Dockerfile 內容的雜湊，Dockerfile 改了才會重建，第一次建置要下載約 850 MB。
+# PDF 版用 Chromium 產生，主機上不裝瀏覽器：維護者用 tools/pdf/export-rootfs.sh 把 tools/pdf/Dockerfile
+# 的映像匯出成 /opt/sitebuild/chromium-<Dockerfile 的雜湊>，建置時用 bubblewrap 執行（tools/chrome-bwrap.sh），
+# 建置的帳號不需要 docker。Dockerfile 改了而那一份還沒匯出時不發布，匯出之後的下一輪再建置。
 #
 # 靜態版與 PDF 含有結局，要有案件的鑰匙才會建置。鑰匙放在 KEYFILE（案件 01）與
-# KEYFILE_02（案件 02），權限 600，不進 repo。讀不到案件 01 的鑰匙就不發布，等鑰匙放上去的
+# KEYFILE_02（案件 02），屬於 root，只開放 sitebuild 群組讀取，不進 repo。讀不到案件 01 的鑰匙就不發布，等鑰匙放上去的
 # 下一輪再建置。案件 02 的鑰匙還沒放上去時照常發布，只是案件 02 先不提供靜態版與 PDF
 # （build.mjs 會拿掉所有連到它們的連結）；放上去之後的下一輪會自動重建。
 #
@@ -33,14 +34,14 @@
 # 要暫停自動發布（例如手動退回上一版時），建立 /srv/anoni-net-mystery/hold，刪掉就恢復。
 set -eu
 
-BASE=/srv/anoni-net-mystery
+BASE=${BASE:-/srv/anoni-net-mystery}
 REPO=$BASE/repo
-LOG=/home/ubuntu/mystery-deploy.log
-KEYFILE=/home/ubuntu/.config/mystery-case-key
-KEYFILE_02=/home/ubuntu/.config/mystery-case-key-02
+LOG=$BASE/deploy.log
+KEYFILE=/etc/anoni-mystery/case-key
+KEYFILE_02=/etc/anoni-mystery/case-key-02
 KEEP=5
 
-exec 9>/tmp/mystery-deploy.lock
+exec 9>"$BASE/deploy.lock"
 flock -n 9 || exit 0
 [ -e "$BASE/hold" ] && exit 0
 
@@ -68,14 +69,16 @@ current=$(readlink "$BASE/current" 2>/dev/null || true)
 [ "$current" = "releases/$sha" ] && [ "$(cat "$BASE/current-attempt" 2>/dev/null || true)" = "$attempt" ] && exit 0
 [ "$(cat "$BASE/failed" 2>/dev/null || true)" = "$attempt" ] && exit 0
 
-img=anoni-mystery-chromium:$(sha256sum "$REPO/tools/pdf/Dockerfile" | cut -c1-12)
-if ! docker image inspect "$img" >/dev/null 2>&1; then
-    if ! docker build -q -t "$img" "$REPO/tools/pdf" >/dev/null 2>>"$LOG"; then
-        echo "$(date -Iseconds) $img 建置失敗，線上維持 ${current:-（尚未發布）}" >>"$LOG"
-        exit 1
+rootfs=/opt/sitebuild/chromium-$(sha256sum "$REPO/tools/pdf/Dockerfile" | cut -c1-12)
+if [ ! -x "$rootfs/usr/bin/chromium" ]; then
+    # 只在第一次發現時寫 log，避免每 5 分鐘寫一行
+    if [ "$(cat "$BASE/nochromium" 2>/dev/null || true)" != "$rootfs" ]; then
+        echo "$(date -Iseconds) 找不到 $rootfs，要先執行 tools/pdf/export-rootfs.sh，線上維持 ${current:-（尚未發布）}" >>"$LOG"
+        echo "$rootfs" >"$BASE/nochromium"
     fi
-    echo "$(date -Iseconds) 建置 $img" >>"$LOG"
+    exit 0
 fi
+rm -f "$BASE/nochromium"
 
 dest=$BASE/releases/$sha
 # 要檢查的檔案：案件 01 一定有靜態版與 PDF，案件 02 有鑰匙時才有
@@ -93,7 +96,7 @@ rm -rf "$dest.tmp"
 # ipfs 那份不能有靜態版與 PDF，連到 anoni.net 的網址只留分享預覽（content="…"）與
 # 不在鏡像裡的 Gears、API。建置時不給鑰匙，build.mjs 的 ipfs 目標本來也不讀。
 if ! (cd "$REPO" && export CASE_KEY="$(cat "$KEYFILE")" CASE_KEY_02="$case02" \
-        CHROME_PATH="$REPO/tools/chrome-docker.sh" MYSTERY_PDF_MOUNT="$dest.tmp" MYSTERY_PDF_IMAGE="$img" \
+        CHROME_PATH="$REPO/tools/chrome-bwrap.sh" MYSTERY_PDF_MOUNT="$dest.tmp" MYSTERY_PDF_ROOTFS="$rootfs" \
         && node scripts/build.mjs --target clearnet --out "$dest.tmp/clearnet" \
         && node scripts/build.mjs --target onion --out "$dest.tmp/onion" \
         && env -u CASE_KEY -u CASE_KEY_02 node scripts/build.mjs --target ipfs --out "$dest.tmp/ipfs" \

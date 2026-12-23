@@ -102,8 +102,10 @@ scripts/
   make_images.py       PNG 轉 JPEG 並寫入 EXIF
 tools/
   deploy-m6.sh         anoni.net 主機的自動部署
-  chrome-docker.sh     在容器裡執行 Chromium 產生 PDF
-  pdf/Dockerfile       上面那個容器的映像
+  systemd/             執行部署的單元與計時器
+  chrome-bwrap.sh      用 bubblewrap 執行 Chromium 產生 PDF
+  pdf/Dockerfile       上面那個 Chromium 的映像
+  pdf/export-rootfs.sh 把映像匯出到主機上
   og/                  分享預覽圖的版型與 anoni.net logo
 ```
 
@@ -142,9 +144,15 @@ CDN 的圖片最佳化（例如 Cloudflare Polish）會移除 JPEG 的 EXIF，�
 
 ### anoni.net 的部署
 
-anoni.net 的主機用 cron 每 5 分鐘執行 `tools/deploy-m6.sh`，拉取 `main`、建置並切換到新版本，合併之後最慢約 5 分鐘上線。建置或檢查失敗時線上維持原本的版本。改了這支腳本之後，要再複製到主機上。
+anoni.net 的主機用 systemd timer 每 5 分鐘執行 `tools/deploy-m6.sh`，拉取 `main`、建置並切換到新版本，合併之後最慢約 5 分鐘上線。建置或檢查失敗時線上維持原本的版本。建置會執行 repo 與相依套件的程式碼，所以用專門的帳號 `sitebuild`（沒有 sudo 與 docker），能寫入的目錄與能連的網路限制在 `tools/systemd/` 的單元裡。腳本與單元不會自動更新，改了之後在主機上重新安裝：
 
-鑰匙放在主機的 `/home/ubuntu/.config/mystery-case-key`（案件 01）與 `/home/ubuntu/.config/mystery-case-key-02`（案件 02），權限 600。沒有案件 01 的鑰匙時不發布。案件 02 的鑰匙還沒放上去時照常發布，只是藍鵲事件先不提供靜態版與 PDF，放上去之後的下一輪會自動重建。
+```bash
+sudo install -m 755 tools/deploy-m6.sh /opt/sitebuild/mystery-deploy.sh
+sudo install -m 644 tools/systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now anoni-mystery-deploy.timer
+```
+
+鑰匙放在主機的 `/etc/anoni-mystery/case-key`（案件 01）與 `/etc/anoni-mystery/case-key-02`（案件 02），屬於 root，只開放 `sitebuild` 群組讀取（權限 640）。沒有案件 01 的鑰匙時不發布。案件 02 的鑰匙還沒放上去時照常發布，只是藍鵲事件先不提供靜態版與 PDF，放上去之後的下一輪會自動重建。
 
 部署時建置三份：
 
@@ -152,7 +160,7 @@ anoni.net 的主機用 cron 每 5 分鐘執行 `tools/deploy-m6.sh`，拉取 `ma
 - `--target onion` 給 onion 站，連到 anoni.net 的網址改成對應的 onion 位址，不載入流量統計
 - `--target ipfs` 給 anoni.net 的 IPFS 鏡像，整個網站掛在閘道的根目錄。連到 anoni.net 的網址改成根目錄的相對路徑（`/docs/`、`/mystery/`），分享預覽的網址維持 `https://anoni.net/mystery/`，不載入流量統計。志工 pin 過的內容收不回來、也無法修正，所以這一份不讀鑰匙，只建置互動版，結局的明文不放上去。閘道在 Cloudflare 後面，`/mystery/` 的回應一樣要帶 `Cache-Control: no-transform`
 
-主機上沒有安裝瀏覽器，PDF 版用 docker 裡的 Chromium 產生。映像由 `tools/pdf/Dockerfile` 建立（Debian 的 `chromium` 加上 `fonts-noto-cjk`），`tools/chrome-docker.sh` 透過 `CHROME_PATH` 接上 `scripts/pdf-kit.mjs`，容器沒有網路。Dockerfile 改了之後，下一次部署會重建映像。
+主機上沒有安裝瀏覽器，PDF 版用 `tools/pdf/Dockerfile` 映像裡的 Chromium 產生（Debian 的 `chromium` 加上 `fonts-noto-cjk`）。維護者用 `tools/pdf/export-rootfs.sh` 把映像匯出到主機，`tools/chrome-bwrap.sh` 用 bubblewrap 執行它，透過 `CHROME_PATH` 接上 `scripts/pdf-kit.mjs`，沒有網路，也只看得到正在建置的目錄。Dockerfile 改了之後要再匯出一次，匯出之前不發布新版，線上維持原本的版本。
 
 ### 流量統計
 
@@ -331,8 +339,10 @@ scripts/
   make_images.py       convert PNG to JPEG and write EXIF
 tools/
   deploy-m6.sh         automatic deployment on the anoni.net server
-  chrome-docker.sh     run Chromium in a container to print the PDF
-  pdf/Dockerfile       image for that container
+  systemd/             the unit and timer that run the deployment
+  chrome-bwrap.sh      run Chromium in bubblewrap to print the PDF
+  pdf/Dockerfile       image that Chromium comes from
+  pdf/export-rootfs.sh export the image to the server
   og/                  preview image layout and the anoni.net logo
 ```
 
@@ -371,9 +381,15 @@ The version of `sw.js` is a hash of the files it stores, so a deployment that ch
 
 ### Deployment on anoni.net
 
-A cron job on the anoni.net server runs `tools/deploy-m6.sh` every 5 minutes: it pulls `main`, builds and switches to the new release, so a merge is live within about 5 minutes. If the build or its checks fail, the live site stays on the previous release. After changing the script, copy it to the server again.
+A systemd timer on the anoni.net server runs `tools/deploy-m6.sh` every 5 minutes: it pulls `main`, builds and switches to the new release, so a merge is live within about 5 minutes. If the build or its checks fail, the live site stays on the previous release. A build runs code from the repository and its dependencies, so it runs as an account of its own, `sitebuild`, without sudo or Docker; the unit in `tools/systemd/` limits the directories it can write to and the network it can reach. The script and the units are not updated automatically. After changing them, install them on the server again:
 
-The keys live on the server in `/home/ubuntu/.config/mystery-case-key` (case 01) and `/home/ubuntu/.config/mystery-case-key-02` (case 02), mode 600. Without case 01's key nothing is published. Until case 02's key is in place, releases go out as usual but Blue Magpie has no static edition or PDF; the next run after the key appears rebuilds with them.
+```bash
+sudo install -m 755 tools/deploy-m6.sh /opt/sitebuild/mystery-deploy.sh
+sudo install -m 644 tools/systemd/* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now anoni-mystery-deploy.timer
+```
+
+The keys live on the server in `/etc/anoni-mystery/case-key` (case 01) and `/etc/anoni-mystery/case-key-02` (case 02), owned by root and readable by the `sitebuild` group only (mode 640). Without case 01's key nothing is published. Until case 02's key is in place, releases go out as usual but Blue Magpie has no static edition or PDF; the next run after the key appears rebuilds with them.
 
 The deployment builds three times:
 
@@ -381,7 +397,7 @@ The deployment builds three times:
 - `--target onion` for the onion site, with links to anoni.net rewritten to the matching onion addresses and no analytics
 - `--target ipfs` for anoni.net's IPFS mirror, which mounts the whole site at the gateway's root: links to anoni.net become root-relative (`/docs/`, `/mystery/`), the social preview URLs stay on `https://anoni.net/mystery/`, and there are no analytics. This build ignores the keys and has the interactive editions only, because what volunteers pin can't be taken back or corrected, so the plain-text endings stay off it. The gateway sits behind Cloudflare, so `/mystery/` there needs `Cache-Control: no-transform` too
 
-The server has no browser installed, so the PDF is printed by Chromium in a container. The image is built from `tools/pdf/Dockerfile` (Debian's `chromium` plus `fonts-noto-cjk`), and `tools/chrome-docker.sh` connects it to `scripts/pdf-kit.mjs` through `CHROME_PATH`. The container has no network access. When the Dockerfile changes, the next deployment rebuilds the image.
+The server has no browser installed, so the PDF is printed by Chromium from the image built by `tools/pdf/Dockerfile` (Debian's `chromium` plus `fonts-noto-cjk`). A maintainer exports the image to the server with `tools/pdf/export-rootfs.sh`, and `tools/chrome-bwrap.sh` runs it in bubblewrap and connects it to `scripts/pdf-kit.mjs` through `CHROME_PATH`, with no network and with only the directory being built in sight. After the Dockerfile changes, export it again; until then nothing new is published and the live site stays as it is.
 
 ### Analytics
 
