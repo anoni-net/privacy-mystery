@@ -95,7 +95,8 @@ const listFiles = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
 let analytics = '';
 if (target.analytics) {
   analytics = readFileSync(join(root, 'scripts', 'analytics.html'), 'utf8').trim() + '\n';
-  for (const [token, value] of Object.entries(target.analytics)) analytics = analytics.split(token).join(value);
+  const tokens = { ...target.analytics, __CASES__: JSON.stringify(cases.map(c => c.number)) };
+  for (const [token, value] of Object.entries(tokens)) analytics = analytics.split(token).join(value);
 }
 
 rmSync(out, { recursive: true, force: true });

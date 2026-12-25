@@ -11,9 +11,11 @@
 <script data-anoni="before-send">
 (function () {
   // Allowed events and the allowed values of each field. Keep answers and names out.
+  // CASES is the number of every case, filled in by scripts/build.mjs.
+  var CASES = __CASES__;
   var EVENTS = {
-    "case-start": { "case": ["01"] },
-    "case-solved": { "case": ["01"], "rank": ["0", "1", "2"] }
+    "case-start": { "case": CASES },
+    "case-solved": { "case": CASES, "rank": ["0", "1", "2"] }
   };
 
   // Keep only these four utm_ parameters; drop the rest of the query and the fragment
