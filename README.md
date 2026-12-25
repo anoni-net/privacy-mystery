@@ -41,7 +41,7 @@
 
 ## 英文版
 
-英文版的大廳在 `/mystery/en/`，案件在 `/mystery/en/night-heron/`，同樣有互動版、`static/` 靜態版與 `night-heron.pdf`，每種語言之間都有切換連結。舞台仍在台灣，人名用拼音，爆料照片裡的備忘錄維持中文（解謎不需要讀懂）。寫作風格這條線索改用英文的習慣，包括英式或美式拼法、引號的樣式與固定的結尾語。
+英文版的大廳在 `/mystery/en/`，案件在 `/mystery/en/night-heron/` 與 `/mystery/en/blue-magpie/`，同樣有互動版、`static/` 靜態版與 PDF 版，每種語言之間都有切換連結。舞台仍在台灣，人名用拼音。夜鷺事件的爆料照片裡，備忘錄維持中文（解謎不需要讀懂），寫作風格這條線索改用英文的習慣，包括英式或美式拼法、引號的樣式與固定的結尾語。
 
 ## 简体中文版
 
@@ -89,6 +89,7 @@ cases/02-blue-magpie/  結構相同；print/text.mjs 是靜態版與 PDF 版的�
 site/                  複製到網站最上層：icon、app icon、大廳的分享預覽圖與 web app manifest（其他語言的在 site/zh-cn/、site/en/）
 scripts/
   build.mjs            建置網站
+  analytics.html       clearnet 版的流量統計與送出前的過濾
   static-kit.mjs       靜態版共用的部分：頁面外框、對話、遊戲內網站、檔案、提示、結案報告
   pdf-kit.mjs          PDF 版共用的部分：樣式、封面、答題卡、提示、顛倒的解答、輸出 PDF
   lobby.mjs            產生大廳（委託板）
@@ -99,6 +100,8 @@ scripts/
   sw.js                service worker 的原稿，建置時寫到網站最上層
   encrypt.mjs          加密解答
   decrypt.mjs          解密解答
+  crypt.mjs            加密與解密共用的部分
+  zhcn.py              正體中文轉简体中文，需要 `pip install opencc-python-reimplemented`
   make_images.py       PNG 轉 JPEG 並寫入 EXIF
 tools/
   deploy-m6.sh         anoni.net 主機的自動部署
@@ -156,7 +159,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now anoni-mystery-deploy
 
 部署時建置三份：
 
-- `--target clearnet` 給 `anoni.net/mystery/`，互動版會載入流量統計
+- `--target clearnet` 給 `anoni.net/mystery/`，互動版、大廳與回饋頁會載入流量統計
 - `--target onion` 給 onion 站，連到 anoni.net 的網址改成對應的 onion 位址，不載入流量統計
 - `--target ipfs` 給 anoni.net 的 IPFS 鏡像，整個網站掛在閘道的根目錄。連到 anoni.net 的網址改成根目錄的相對路徑（`/docs/`、`/mystery/`），分享預覽的網址維持 `https://anoni.net/mystery/`，不載入流量統計。志工 pin 過的內容收不回來、也無法修正，所以這一份不讀鑰匙，只建置互動版，結局的明文不放上去。閘道在 Cloudflare 後面，`/mystery/` 的回應一樣要帶 `Cache-Control: no-transform`
 
@@ -164,13 +167,13 @@ sudo systemctl daemon-reload && sudo systemctl enable --now anoni-mystery-deploy
 
 ### 流量統計
 
-clearnet 的互動版用 anoni.net 自架的 Umami 計算有多少人玩，不設 cookie，瀏覽器開啟 Do Not Track 或 Global Privacy Control 時不送出任何資料。送出之前先經過 `scripts/analytics.html` 的過濾，只送三種資料：
+clearnet 的互動版、大廳與回饋頁用 anoni.net 自架的 Umami 計算有多少人玩，不設 cookie，瀏覽器開啟 Do Not Track 或 Global Privacy Control 時不送出任何資料。送出之前先經過 `scripts/analytics.html` 的過濾，只送三種資料：
 
 - 頁面瀏覽。網址只保留 `utm_` 開頭的四個參數，螢幕尺寸捨去到百位
 - `case-start`：開場對話結束、開始調查
 - `case-solved`：結案，附評等（`0` 到 `2`）
 
-玩家選了誰、答了什麼、看了哪些提示都不會送出。onion 站、靜態版與不帶 `--target` 的建置都不做統計。新增事件時，要同時改 `scripts/analytics.html` 的 `EVENTS`，不在清單上的事件會被丟掉。
+玩家選了誰、答了什麼、看了哪些提示都不會送出。onion 站、靜態版與不帶 `--target` 的建置都不做統計。新增事件時，要同時改 `scripts/analytics.html` 的 `EVENTS`，不在清單上的事件會被丟掉。案件編號的清單由 `scripts/build.mjs` 依 `cases/` 填入，新增案件時不必改。
 
 ### 建議與回饋
 
@@ -213,9 +216,11 @@ python3 scripts/make_images.py <PNG 所在資料夾> cases/01-night-heron
 
 腳本只會在爆料照片寫入故事需要的 EXIF（Pixel 7a、時區 +09:00、沒有 GPS），社群照片則不帶任何拍攝資訊，模擬社群平台在上傳時清除中繼資料。
 
+藍鵲事件的原稿是 `cases/02-blue-magpie/art/devices*.svg`，遊戲用的圖是輸出成 1080×1920 的 JPEG，放在同一個案件的 `web/assets/`。
+
 ### icon 與分享預覽圖
 
-icon 的原稿是 `site/favicon.svg`，分享預覽圖照文件站的[社群分享卡](https://anoni.net/docs/community/visual-guide/)版型，版面在 `tools/og/og.html`。改了 icon、版型，或案件 `case.json` 的標題、引言、簡介之後，重新產生 PNG：
+icon 的原稿是 `site/favicon.svg`，分享預覽圖照文件站的[社群分享卡](https://github.com/anoni-net/docs/blob/main/docs/VISUAL_GUIDE.md)版型，版面在 `tools/og/og.html`。改了 icon、版型，或案件 `case.json` 的標題、引言、簡介之後，重新產生 PNG：
 
 ```sh
 node scripts/make_og.mjs --fonts <放 Noto Sans TC、Noto Sans SC 與 Public Sans 的資料夾>
@@ -278,7 +283,7 @@ The leaked photo, `PXL_20260914_144712345.jpg`, is a real JPEG with deliberately
 
 ## English edition
 
-The English lobby is at `/mystery/en/` and the case at `/mystery/en/night-heron/`, with the same interactive, `static/` and `night-heron.pdf` editions and links between every language. The story stays in Taiwan and the names are romanised. The memo in the leaked photo stays in Chinese; you do not need to read it to solve the case. The writing-style clue uses English habits instead: British or American spelling, the style of quotation marks and a fixed sign-off.
+The English lobby is at `/mystery/en/` and the cases at `/mystery/en/night-heron/` and `/mystery/en/blue-magpie/`, with the same interactive, `static/` and PDF editions and links between every language. The stories stay in Taiwan and the names are romanised. In the Night Heron case, the memo in the leaked photo stays in Chinese (you do not need to read it to solve the case), and the writing-style clue uses English habits instead: British or American spelling, the style of quotation marks and a fixed sign-off.
 
 ## Simplified Chinese edition
 
@@ -326,6 +331,7 @@ cases/02-blue-magpie/  same layout; print/text.mjs holds the static and PDF text
 site/                  copied to the top of the site: icons, app icons, the lobby's preview images and the web app manifest (other languages in site/zh-cn/ and site/en/)
 scripts/
   build.mjs            build the site
+  analytics.html       analytics for the clearnet build and the filter everything passes through
   static-kit.mjs       what every static edition shares: page shell, conversations, in-game sites, files, hints, case report
   pdf-kit.mjs          what every PDF shares: styles, cover, answer sheet, hints, upside-down solution, printing
   lobby.mjs            generate the lobby (case board)
@@ -336,6 +342,8 @@ scripts/
   sw.js                service worker source, written to the top of the site by the build
   encrypt.mjs          encrypt a solution
   decrypt.mjs          decrypt a solution
+  crypt.mjs            shared by encrypt and decrypt
+  zhcn.py              Traditional to Simplified Chinese; needs `pip install opencc-python-reimplemented`
   make_images.py       convert PNG to JPEG and write EXIF
 tools/
   deploy-m6.sh         automatic deployment on the anoni.net server
@@ -393,7 +401,7 @@ The keys live on the server in `/etc/anoni-mystery/case-key` (case 01) and `/etc
 
 The deployment builds three times:
 
-- `--target clearnet` for `anoni.net/mystery/`, where the interactive edition loads analytics
+- `--target clearnet` for `anoni.net/mystery/`, where the interactive edition, the lobby and the feedback page load analytics
 - `--target onion` for the onion site, with links to anoni.net rewritten to the matching onion addresses and no analytics
 - `--target ipfs` for anoni.net's IPFS mirror, which mounts the whole site at the gateway's root: links to anoni.net become root-relative (`/docs/`, `/mystery/`), the social preview URLs stay on `https://anoni.net/mystery/`, and there are no analytics. This build ignores the keys and has the interactive editions only, because what volunteers pin can't be taken back or corrected, so the plain-text endings stay off it. The gateway sits behind Cloudflare, so `/mystery/` there needs `Cache-Control: no-transform` too
 
@@ -401,13 +409,13 @@ The server has no browser installed, so the PDF is printed by Chromium from the 
 
 ### Analytics
 
-The clearnet interactive edition counts players with anoni.net's self-hosted Umami. It sets no cookies and sends nothing when the browser has Do Not Track or Global Privacy Control turned on. Everything passes through a filter in `scripts/analytics.html`, which lets three kinds of data through:
+The clearnet interactive edition, lobby and feedback page count players with anoni.net's self-hosted Umami. It sets no cookies and sends nothing when the browser has Do Not Track or Global Privacy Control turned on. Everything passes through a filter in `scripts/analytics.html`, which lets three kinds of data through:
 
 - Page views, with the query reduced to the four `utm_` parameters and the screen size rounded down to the hundred
 - `case-start`, when the opening conversation ends and the investigation begins
 - `case-solved`, when the case is closed, with the rank (`0` to `2`)
 
-Who a player accused, what they answered and which hints they read are never sent. The onion site, the static edition and builds without `--target` have no analytics. A new event must also be added to `EVENTS` in `scripts/analytics.html`, or it is dropped.
+Who a player accused, what they answered and which hints they read are never sent. The onion site, the static edition and builds without `--target` have no analytics. A new event must also be added to `EVENTS` in `scripts/analytics.html`, or it is dropped. The list of case numbers is filled in from `cases/` by `scripts/build.mjs`, so a new case needs no change there.
 
 ### Feedback
 
@@ -450,9 +458,11 @@ python3 scripts/make_images.py <folder with the PNGs> cases/01-night-heron
 
 The script writes the EXIF the story needs into the leaked photo only (Pixel 7a, time zone +09:00, no GPS). The social media photos carry no camera data, as social platforms strip metadata on upload.
 
+The Blue Magpie sources are `cases/02-blue-magpie/art/devices*.svg`. The game uses them exported as 1080×1920 JPEGs in that case's `web/assets/`.
+
 ### Icons and preview images
 
-The icon's source is `site/favicon.svg`. The preview images follow the docs site's [share card](https://anoni.net/docs/en/community/visual-guide/) layout, set in `tools/og/og.html`. After changing the icon, the layout, or a case's title, hook or summary in `case.json`, regenerate the PNGs:
+The icon's source is `site/favicon.svg`. The preview images follow the docs site's [share card](https://github.com/anoni-net/docs/blob/main/docs/VISUAL_GUIDE.md) layout (in Chinese), set in `tools/og/og.html`. After changing the icon, the layout, or a case's title, hook or summary in `case.json`, regenerate the PNGs:
 
 ```sh
 node scripts/make_og.mjs --fonts <folder with Noto Sans TC, Noto Sans SC and Public Sans>
