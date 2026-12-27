@@ -72,13 +72,15 @@ export function staticKit({ caseDir, out, lang, langs = [lang], L, nav }) {
   // The feedback page (scripts/feedback.mjs); the onion build rewrites it with every other link
   const feedbackUrl = `https://anoni.net/mystery/${LANG_INFO[lang].dir}feedback/?case=${meta.number}&amp;from=static`;
 
+  // Search engines may list the entry page only (the one with og): the pages behind it hold the
+  // clues, the hints and the ending. robots.txt must not block them, or the noindex goes unread.
   const doc = ({ title, up, body, nav: showNav = true, here = '', cls = '', og = false }) => `<!doctype html>
 <html lang="${L.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${esc(title)} · ${L.title}</title>
+${og ? '' : '<meta name="robots" content="noindex">\n'}<title>${esc(title)} · ${L.title}</title>
 ${iconTags(toRoot(up), lang)}${og ? '\n' + ogTags({ lang, siteName: SITE_NAME[lang], title: `${L.title} · ${L.staticTag}`, desc: L.lead, path: casePath + 'static/', image: casePath + 'og.png' }) : ''}
 <link rel="stylesheet" href="${up}static.css">
 <link rel="stylesheet" href="${up}sites.css">

@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { esc } from './case-data.mjs';
-import { iconTags, ogTags, swScript, SITE_NAME, LANG_INFO, langLinks } from './meta.mjs';
+import { iconTags, ogTags, seoLinks, swScript, SITE_NAME, LANG_INFO, langLinks } from './meta.mjs';
 
 const CSS = `
 /* Layout: a dark cork board with cream case folders pinned to it, then how to play below. */
@@ -173,7 +173,7 @@ const T = {
   },
 };
 
-export function buildLobby({ out, cases, analytics = '', lang = 'zh', langs = [lang] }) {
+export function buildLobby({ out, cases, analytics = '', lang = 'zh', langs = [lang], canonical = false }) {
   const L = T[lang];
   const toRoot = LANG_INFO[lang].dir ? '../' : '';
   // a language's lobby lists the cases written in it (Chinese is every case's first language)
@@ -206,7 +206,7 @@ export function buildLobby({ out, cases, analytics = '', lang = 'zh', langs = [l
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${L.desc}">
 <title>${L.title}</title>
-${iconTags(toRoot, lang)}
+${seoLinks({ langs, lang, path: l => LANG_INFO[l].dir, canonical })}${iconTags(toRoot, lang)}
 ${ogTags({ lang, siteName: SITE_NAME[lang], title: L.title, desc: L.desc, path: LANG_INFO[lang].dir, image: lang === 'zh' ? 'og.png' : `og-${lang}.png` })}
 ${analytics}<style>${CSS}</style>
 </head>
