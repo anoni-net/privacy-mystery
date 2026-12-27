@@ -31,7 +31,7 @@
 
 ### 靜態版
 
-網址是案件底下的 `static/`，例如 `/mystery/night-heron/static/`，只用 HTML 與 CSS，不需要 JavaScript，也不用 SVG，給使用 Tor Browser「最安全」安全等級的人。內容與互動版相同，對話的每個選擇是一頁，終端機指令點開就能看到輸出，檔案可以下載原始檔。互動版裡要先找到線索才會出現的東西（例如藍鵲事件裡資料保護長的紀錄），靜態版一開始就放在裡面。互動版偵測到 JavaScript 無法使用時，會提示改用靜態版。
+網址是案件底下的 `static/`，例如 `/mystery/night-heron/static/`，只用 HTML 與 CSS，不需要 JavaScript，也不用 SVG，給使用 Tor Browser「最安全」安全等級的人。內容與互動版相同，對話的每個選擇是一頁，終端機指令點開就能看到輸出，檔案可以下載原始檔。互動版裡要先找到線索才會出現的東西（例如藍鵲事件裡資料保護長的紀錄），靜態版一開始就放在裡面。互動版偵測到 JavaScript 無法使用時，會提示改用靜態版。搜尋引擎只收錄靜態版的首頁，線索、提示與結局各頁帶 `noindex`，避免還沒玩的人在搜尋結果看到答案。robots.txt 不要擋 `/mystery/`，擋了之後搜尋引擎讀不到 `noindex`。
 
 ### PDF 版
 
@@ -136,6 +136,8 @@ PDF 版需要 Chrome、Chromium 或 Brave 來輸出，建置時會自動尋找�
 ### 放在 CDN 後面
 
 CDN 的圖片最佳化（例如 Cloudflare Polish）會移除 JPEG 的 EXIF，爆料照片裡的線索也會跟著消失。放在 CDN 後面時，`/mystery/` 底下的回應要帶 `Cache-Control: no-transform`。
+
+PDF 與 `static/files/raw/` 的原始檔寫不了 `noindex`，要由網站伺服器替它們加上 `X-Robots-Tag: noindex`，附在 PDF 最後的解答才不會出現在搜尋結果。
 
 ### 安裝成 app 與離線遊玩
 
@@ -273,7 +275,7 @@ On a phone it becomes an app that shows one screen at a time, with a back button
 
 ### Static edition
 
-At `static/` under each case, for example `/mystery/en/night-heron/static/`, built from HTML and CSS only (no JavaScript, no SVG) for people using Tor Browser's "Safest" security level. It has the same content as the interactive edition: each choice in a conversation is its own page, terminal commands show their output when opened, and the files can be downloaded as originals. Anything the interactive edition unlocks along the way (such as the data protection officer's records in Blue Magpie) is there from the start. The interactive page points players here when JavaScript is unavailable.
+At `static/` under each case, for example `/mystery/en/night-heron/static/`, built from HTML and CSS only (no JavaScript, no SVG) for people using Tor Browser's "Safest" security level. It has the same content as the interactive edition: each choice in a conversation is its own page, terminal commands show their output when opened, and the files can be downloaded as originals. Anything the interactive edition unlocks along the way (such as the data protection officer's records in Blue Magpie) is there from the start. The interactive page points players here when JavaScript is unavailable. Search engines list only the static edition's front page. The pages with clues, hints and endings carry `noindex`, so nobody who hasn't played yet sees an answer in search results. Don't block `/mystery/` in robots.txt: search engines would then never read the `noindex`.
 
 ### PDF edition
 
@@ -378,6 +380,8 @@ Build release PDFs where Noto Sans CJK and Noto Serif CJK are installed (for exa
 ### Serving behind a CDN
 
 Image optimisation on a CDN (Cloudflare Polish, for example) strips EXIF from JPEGs, and the clues in the leaked photo go with it. Behind a CDN, serve everything under `/mystery/` with `Cache-Control: no-transform`.
+
+The PDFs and the original files in `static/files/raw/` can't carry a `noindex` of their own. Have the web server send `X-Robots-Tag: noindex` with them, or the solution at the back of each PDF can turn up in search results.
 
 ### Installing as an app and playing offline
 

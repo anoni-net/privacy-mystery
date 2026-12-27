@@ -59,5 +59,15 @@ export function ogTags({ lang, siteName, title, desc, path, image, alt }) {
 <meta name="twitter:card" content="summary_large_image">`;
 }
 
+// Canonical and hreflang links for a page every language has: path(code) is that page's path
+// from the top of the site. Only the clearnet build passes canonical: true. The onion and
+// IPFS builds may not link to anoni.net, and a copy hosted elsewhere isn't this page.
+export function seoLinks({ langs, lang, path, canonical }) {
+  if (!canonical) return '';
+  const alt = (tag, code) => `<link rel="alternate" hreflang="${tag}" href="${SITE}${path(code)}">`;
+  return [`<link rel="canonical" href="${SITE}${path(lang)}">`,
+    ...langs.map(l => alt(LANG_INFO[l].tag, l)), alt('x-default', 'zh')].join('\n') + '\n';
+}
+
 // The name shown as og:site_name and on the preview images
 export const SITE_NAME = { zh: 'anoni.net 隱私推理遊戲', 'zh-cn': 'anoni.net 隐私推理游戏', en: 'anoni.net privacy mysteries' };

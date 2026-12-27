@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { esc } from './case-data.mjs';
-import { iconTags } from './meta.mjs';
+import { iconTags, seoLinks, LANG_INFO } from './meta.mjs';
 
 // The workspace's formbricks/mystery_survey.py has the same ids
 const SURVEYS = { zh: 'cmvezavlt000o01o1kbzes7qy', en: 'cmvezaw9q000p01o15uavg68q' };
@@ -286,7 +286,7 @@ const SCRIPT = `
 `;
 
 // cases: the cases listed in this language's lobby, each with number, slug and title
-export function buildFeedback({ out, cases, analytics = '', lang = 'zh' }) {
+export function buildFeedback({ out, cases, analytics = '', lang = 'zh', langs = [lang], canonical = false }) {
   const L = T[lang], S = T[SEND_AS[lang]];
   const caseMap = Object.fromEntries(cases.map(c => [c.number, { slug: c.slug, title: c.title }]));
   const clientText = {
@@ -315,7 +315,7 @@ ${SCRIPT}`;
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${esc(L.desc)}">
 <title>${L.title}</title>
-${iconTags(L.toRoot, lang)}
+${seoLinks({ langs, lang, path: l => LANG_INFO[l].dir + 'feedback/', canonical })}${iconTags(L.toRoot, lang)}
 ${analytics}<style>${CSS}</style>
 </head>
 <body>

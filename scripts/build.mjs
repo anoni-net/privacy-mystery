@@ -31,7 +31,7 @@ import vm from 'node:vm';
 import { decryptB64 } from './crypt.mjs';
 import { buildLobby } from './lobby.mjs';
 import { buildFeedback } from './feedback.mjs';
-import { iconTags, ogTags, swScript, SITE_NAME, LANG_INFO, langLinks } from './meta.mjs';
+import { iconTags, ogTags, seoLinks, swScript, SITE_NAME, LANG_INFO, langLinks } from './meta.mjs';
 import { createHash } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +48,7 @@ const out = arg('--out') ? resolve(arg('--out')) : join(root, 'dist', 'mystery')
 const ONION = 'anoninetru5tflukgfaehun7q6khowgmymcff3gtk5oyesqazhmfxtyd.onion';
 const TARGETS = {
   clearnet: {
+    canonical: true,
     analytics: {
       __SRC__: 'https://aa.anoni.net/script.js',
       __WEBSITE_ID__: '022770f1-1c57-435f-a4c0-93480a1b8929',  // anoni-net-mystery
@@ -176,7 +177,7 @@ caseDirs.forEach((caseDir, ci) => {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${UI.description}">
-${iconTags(lang.dir ? '../../' : '../', lang.code, '#232d39')}
+${seoLinks({ langs: caseLangs, lang: lang.code, path: l => LANG_INFO[l].dir + manifest.slug + '/', canonical: target.canonical })}${iconTags(lang.dir ? '../../' : '../', lang.code, '#232d39')}
 ${ogTags({ lang: lang.code, siteName: SITE_NAME[lang.code], title: UI.caseTitle, desc: UI.description, path: casePath, image: casePath + 'og.png' })}
 ${analytics}${page.slice(0, cut).trim()}
 </head>
@@ -213,9 +214,9 @@ ${page.slice(cut).trim()}
 // One lobby per language, listing every case, and the feedback page (scripts/feedback.mjs)
 const lobbyLangs = LANGS.filter(l => anyLangs.has(l.code));
 for (const lang of lobbyLangs) {
-  buildLobby({ out: join(out, lang.dir), cases, analytics, lang: lang.code, langs: lobbyLangs.map(l => l.code) });
+  buildLobby({ out: join(out, lang.dir), cases, analytics, lang: lang.code, langs: lobbyLangs.map(l => l.code), canonical: target.canonical });
   const listed = cases.filter(c => lang.code === 'zh' || (c.i18n || {})[lang.code]).map(c => Object.assign({}, c, (c.i18n || {})[lang.code] || {}));
-  buildFeedback({ out: join(out, lang.dir), cases: listed, analytics, lang: lang.code });
+  buildFeedback({ out: join(out, lang.dir), cases: listed, analytics, lang: lang.code, langs: lobbyLangs.map(l => l.code), canonical: target.canonical });
 }
 
 if (target.rewrites) {
