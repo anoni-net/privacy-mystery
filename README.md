@@ -137,6 +137,8 @@ PDF 版需要 Chrome、Chromium 或 Brave 來輸出，建置時會自動尋找�
 
 CDN 的圖片最佳化（例如 Cloudflare Polish）會移除 JPEG 的 EXIF，爆料照片裡的線索也會跟著消失。放在 CDN 後面時，`/mystery/` 底下的回應要帶 `Cache-Control: no-transform`。
 
+PDF 與 `static/files/raw/` 的原始檔寫不了 `noindex`，要由網站伺服器替它們加上 `X-Robots-Tag: noindex`，附在 PDF 最後的解答才不會出現在搜尋結果。
+
 ### 安裝成 app 與離線遊玩
 
 網站可以安裝成 web app（Android 與電腦的 Chrome 會出現「安裝」，iPhone 用 Safari 的「加入主畫面」）。每種語言各一份 manifest，在 `site/manifest.webmanifest`、`site/zh-cn/manifest.webmanifest` 與 `site/en/manifest.webmanifest`，app icon 由 `scripts/make_og.mjs` 一起產生。
@@ -378,6 +380,8 @@ Build release PDFs where Noto Sans CJK and Noto Serif CJK are installed (for exa
 ### Serving behind a CDN
 
 Image optimisation on a CDN (Cloudflare Polish, for example) strips EXIF from JPEGs, and the clues in the leaked photo go with it. Behind a CDN, serve everything under `/mystery/` with `Cache-Control: no-transform`.
+
+The PDFs and the original files in `static/files/raw/` can't carry a `noindex` of their own. Have the web server send `X-Robots-Tag: noindex` with them, or the solution at the back of each PDF can turn up in search results.
 
 ### Installing as an app and playing offline
 
